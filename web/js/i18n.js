@@ -6,7 +6,8 @@
   const W = g.WFNames || { n: {}, planet: {}, node: {}, quest: {} };
 
   // 遺物等級
-  const TIER = { Lith: '古紀', Meso: '中紀', Neo: '前紀', Axi: '後紀', Vanguard: '先鋒' };
+  // Requiem＝鎮魂（官方「鎮魂 I 遺物」）；Omnia 是可放任何遺物的裂縫
+  const TIER = { Lith: '古紀', Meso: '中紀', Neo: '前紀', Axi: '後紀', Vanguard: '先鋒', Requiem: '鎮魂', Omnia: '全能' };
 
   // 遺物精煉
   const REFINE = { Intact: '未精煉', Exceptional: '優良', Flawless: '無瑕', Radiant: '光輝' };
@@ -71,6 +72,8 @@
     Capture: '捕獲',
     Assassination: '刺殺',
     Exterminate: '殲滅',
+    Extermination: '殲滅', // 裂縫 API 的寫法
+    Volatile: '爆發', // 九重天任務，同 RAILJACK_TYPE
     Interception: '攔截',
     Spy: '間諜',
     Excavation: '挖掘',
@@ -368,11 +371,13 @@
 
   const STEEL = '（鋼韌之道）';
 
+  const tier = (en) => TIER[en] || en;
+
   /** 'Lith A1' → '古紀 A1' */
   function relic(name) {
     const i = name.indexOf(' ');
-    const zh = TIER[name.slice(0, i)];
-    return zh ? zh + name.slice(i) : name;
+    const t = name.slice(0, i);
+    return TIER[t] ? tier(t) + name.slice(i) : name;
   }
 
   const refine = (state) => REFINE[state] || state;
@@ -394,6 +399,14 @@
     'Coda Synapse': '勾瘩 突觸生化槍',
     'Coda Tysis': '勾瘩 啐沫者',
     'Dual Coda Torxica': '勾瘩 冰孢雙槍',
+    // 入侵獎勵（官方 PublicExport 的物品名；戰甲用的 Exilus Adapter 沒有同名物品，比照「武器特殊功能槽連接器」）
+    'Orokin Reactor': 'Orokin 反應爐',
+    'Orokin Reactor Blueprint': 'Orokin 反應爐 藍圖',
+    'Orokin Catalyst': 'Orokin 催化劑',
+    'Orokin Catalyst Blueprint': 'Orokin 催化劑 藍圖',
+    'Exilus Adapter': '特殊功能槽連接器',
+    'Exilus Adapter Blueprint': '特殊功能槽連接器 藍圖',
+    'Mutalist Alad V Nav Coordinate': '異融 Alad V 導航座標',
   };
 
   /** 戰甲／武器／素材／Prime 部件全名 → 官方繁中名；沒有就回英文 */
@@ -451,6 +464,26 @@
   const MIRROR_DEFENSE = new Set(['Mars/Tyana Pass', 'Deimos/Munio']);
 
   const planet = (p, nodeName) => (PLANET[p] || p) + (nodeName && RAILJACK.has(p + '/' + nodeName) ? PROXIMA : '');
+
+  /** 任務類型名稱（裂縫用）；沒收錄回英文 */
+  const modeName = (en) => MODE[en] || en;
+
+  // 九重天節點的小寫索引：裂縫 API 寫 'Nu-gua Mines (Neptune)'，掉落表寫 'Neptune/Nu-Gua Mines'
+  const RAILJACK_LC = new Map([...RAILJACK].map((k) => [k.toLowerCase(), k]));
+
+  /** 裂縫／入侵 API 的節點 'Hieracon (Pluto)' → '冥王星/Hieracon'。
+   * 九重天節點 API 不寫 Proxima（'Iota Temple (Earth)'、'R-9 Cloud (Veil)'），靠 RAILJACK 判斷 */
+  function solNode(s) {
+    const m = /^(.+) \((.+?)( Proxima)?\)$/.exec(s);
+    if (!m) return s;
+    const [, nodeName, p] = m;
+    if (p === 'Veil') return PLANET['Veil Proxima'] + '/' + node(nodeName);
+    const rj = m[3] || RAILJACK_LC.has((p + '/' + nodeName).toLowerCase());
+    return (rj ? planet(p) + PROXIMA : planet(p)) + '/' + node(nodeName);
+  }
+
+  /** 派系：Grineer／Corpus 等保留英文（跟遊戲一致），只有 The Murmur 用「喃喃者」 */
+  const faction = (en) => (en === 'The Murmur' ? '喃喃者' : en);
 
   /** 任務地點 'Phobos/Iliad (Assassination)' → { where: '火衛一/Iliad', mode: '刺殺' }；不是任務就回 null */
   function mission(s) {
@@ -549,5 +582,5 @@
   /** 敵人出現位置提示；沒收錄回空字串 */
   const enemyAt = (label) => ENEMY_AT[label.replace(/, Rotation [ABC]$/, '')] || '';
 
-  g.WFI18n = { relic, name, part, refine, mission, source, stage, enemyAt, research };
+  g.WFI18n = { relic, tier, name, part, refine, mission, modeName, solNode, faction, source, stage, enemyAt, research };
 })(window);
