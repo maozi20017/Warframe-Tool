@@ -42,7 +42,7 @@ EXTRA_DROPS = {
 }
 
 
-# Loid 的賦能組合包（Arcane Collection，200 Vosfor + 50,000 星幣，一包 3 個）：官方掉落表沒有，
+# Loid 的賦能組合包（Arcane Collection，200 虛光塵（Vosfor）+ 50,000 星幣，一包 3 個）：官方掉落表沒有，
 # 依 Warframe Wiki（wiki.warframe.com/w/Loid_(Original)，2026-10-19 版）整理。
 # 格式：組合包 → [(單一賦能每欄機率 %, [賦能...]), ...]
 COLLECTIONS = {

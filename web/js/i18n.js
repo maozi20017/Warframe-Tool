@@ -114,6 +114,18 @@
     'Arcana Isolation Vault': 'Arcana 隔離庫',
   };
 
+  /* Loid 賦能組合包的名稱。官方 PublicExport 沒有組合包本身，用同名陣營／地區的官方譯名：
+   * 參研者（Cavia 色盤）、堅守者（紋章）、虛光塵＝Vosfor（MiscItems/DistillPoints）。Necralisk 查不到，維持英文 */
+  const COLLECTION = {
+    Cavia: '參研者',
+    Duviri: '渡域',
+    Eidolon: '夜靈',
+    Holdfasts: '堅守者',
+    Höllvania: '霍爾瓦尼亞',
+    Solaris: '索拉里斯',
+    Steel: '鋼韌之道',
+  };
+
   // 沒有「星球/節點」格式的地點、活動、任務目標（整串比對）
   const PLACE = {
     Höllvania: '霍爾瓦尼亞',
@@ -554,7 +566,7 @@
     const storm = /^Void Storm \((.+)\)$/.exec(s);
     if (storm) return '虛空風暴（' + (PLANET[storm[1]] || storm[1]) + (storm[1] === 'Veil Proxima' ? '' : PROXIMA) + '）'; // 虛空風暴只出現在毗鄰星區
     const pack = /^Loid Arcane Collection: (.+)$/.exec(s); // 機率是每個欄位的機率，一包 3 欄
-    if (pack) return 'Loid 賦能組合包：' + pack[1] + '（200 Vosfor，每包 3 個）';
+    if (pack) return 'Loid 賦能組合包：' + (COLLECTION[pack[1]] || pack[1]) + '（200 虛光塵，每包 3 個）';
     if (PLACE[s]) return PLACE[s];
     const ds = descendia(s);
     if (ds) return ds;
