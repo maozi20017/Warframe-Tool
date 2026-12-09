@@ -13,7 +13,9 @@ test('扎日曼等任務類型用官方繁中譯名', () => {
 });
 
 test('Loid 賦能組合包的取得方式', () => {
-  assert.equal(I.source('Loid Arcane Collection: Cavia'), 'Loid 賦能組合包：Cavia（200 Vosfor，每包 3 個）');
+  assert.equal(I.source('Loid Arcane Collection: Cavia'), 'Loid 賦能組合包：參研者（200 虛光塵，每包 3 個）');
+  assert.equal(I.source('Loid Arcane Collection: Duviri'), 'Loid 賦能組合包：渡域（200 虛光塵，每包 3 個）');
+  assert.equal(I.source('Loid Arcane Collection: Necralisk'), 'Loid 賦能組合包：Necralisk（200 虛光塵，每包 3 個）');
 });
 
 test('tier names', () => {
