@@ -81,14 +81,16 @@
     Sabotage: '破壞',
     Pursuit: '追擊',
     Defection: '叛逃',
-    Alchemy: '轉化',
+    Alchemy: '元素轉換',
+    Assault: '強襲', // 赤毒要塞
     Ascension: '升天電梯',
     Caches: '儲藏箱',
     Rush: '衝刺',
     Skirmish: '九重天：前哨戰', // 銳捷號節點的預設；有節點資料的用 RAILJACK_TYPE
-    'Void Armageddon': '虛空末日',
-    'Void Cascade': '虛空連鎖',
-    'Void Flood': '虛空洪流',
+    // 扎日曼：官方繁中更新日誌（更新 31.5）的譯名
+    'Void Armageddon': '虛空決戰',
+    'Void Cascade': '虛空連崩',
+    'Void Flood': '虛空洪潮',
     'Shrine Defense': '神殿防禦',
     'Infested Salvage': '感染回收',
     "Follie's Hunt": 'Follie 的狩獵',
