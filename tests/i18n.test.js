@@ -18,6 +18,11 @@ test('Loid 賦能組合包的取得方式', () => {
   assert.equal(I.source('Loid Arcane Collection: Necralisk'), 'Loid 賦能組合包：Necralisk（200 虛光塵，每包 3 個）');
 });
 
+test('戰雄敵人名稱', () => {
+  assert.equal(I.source('Thrax Centurion'), '戰雄百夫長');
+  assert.equal(I.source('Thrax Legatus'), '戰雄司令長');
+});
+
 test('tier names', () => {
   assert.equal(I.tier('Requiem'), '鎮魂');
   assert.equal(I.tier('Omnia'), '全能');
