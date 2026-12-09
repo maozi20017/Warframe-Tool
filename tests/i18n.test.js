@@ -4,6 +4,14 @@ const { load } = require('./load');
 
 const I = load(['names.js', 'research.js', 'i18n.js']).WFI18n;
 
+test('扎日曼等任務類型用官方繁中譯名', () => {
+  assert.equal(I.modeName('Void Flood'), '虛空洪潮');
+  assert.equal(I.modeName('Void Cascade'), '虛空連崩');
+  assert.equal(I.modeName('Void Armageddon'), '虛空決戰');
+  assert.equal(I.modeName('Alchemy'), '元素轉換');
+  assert.equal(I.modeName('Assault'), '強襲');
+});
+
 test('tier names', () => {
   assert.equal(I.tier('Requiem'), '鎮魂');
   assert.equal(I.tier('Omnia'), '全能');

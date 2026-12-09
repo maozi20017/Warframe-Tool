@@ -25,7 +25,7 @@
         activation: date(m.Activation),
         expiry: date(m.Expiry),
         node: name,
-        missionType: storm ? type : N.missions[m.MissionType] || m.MissionType,
+        missionType: storm ? type : N.missions[m.MissionType] || type || m.MissionType, // 代碼表沒有的（如虛空決戰）用節點表的類型
         enemy,
         tier: TIER[storm ? m.ActiveMissionTier : m.Modifier] || m.Modifier || m.ActiveMissionTier,
         isHard: !storm && !!m.Hard,
