@@ -12,6 +12,10 @@ test('扎日曼等任務類型用官方繁中譯名', () => {
   assert.equal(I.modeName('Assault'), '強襲');
 });
 
+test('Loid 賦能組合包的取得方式', () => {
+  assert.equal(I.source('Loid Arcane Collection: Cavia'), 'Loid 賦能組合包：Cavia（200 Vosfor，每包 3 個）');
+});
+
 test('tier names', () => {
   assert.equal(I.tier('Requiem'), '鎮魂');
   assert.equal(I.tier('Omnia'), '全能');
