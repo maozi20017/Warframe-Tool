@@ -176,7 +176,7 @@
      * 官方物品說明：深度／時空探研、墮落淵獄、衰變庫、爬升（Ascension）、戰雄（Thrax）、貪婪（Ravenous）、地窟。
      * 官方繁中更新日誌（warframe.com/zh-hant/patch-notes/pc/40-0-0、41-0-0，與英文版逐項對照）：
      * Mocking Whispers＝譏刺低語、The Fragmented＝碎語霸主、Scaldra＝清剿隊、Infernum＝獄層。
-     * 仍查不到官方譯名的詞（Centurion、Legatus、Scathing、Screamer、Suzerain、Static）保留英文。 */
+     * 仍查不到官方譯名的詞（Scathing、Screamer、Suzerain、Static）保留英文。 */
     'Eidolon Teralyst': '夜靈兆力使',
     'Eidolon Teralyst (Capture)': '夜靈兆力使（捕獲）',
     'Eidolon Gantulyst': '夜靈巨力使',
@@ -198,8 +198,8 @@
     'Violence (Level 0 - 100)': '追隨者 暴力（等級 0 - 100）',
     'Void Angel': '虛空天使',
     'Ravenous Void Angel': '貪婪虛空天使',
-    'Thrax Centurion': '戰雄 Centurion',
-    'Thrax Legatus': '戰雄 Legatus',
+    'Thrax Centurion': '戰雄百夫長', // 官方資料查不到，使用者指定的譯名
+    'Thrax Legatus': '戰雄司令長',
     'Mocking Whisper': '譏刺低語',
     'Scathing Whisper': 'Scathing 低語',
     'The Fragmented Suzerain': '碎語霸主（Suzerain 型態）',
