@@ -6,6 +6,7 @@
 - 名稱、效果（中英文）：Warframe 官方 PublicExport（ExportRelicArcane_en / _tc）
 - 裝備分類、掉落來源與機率：WFCD warframe-items（data/json/Arcanes.json）
 兩者以 uniqueName 對齊。DE 推出新賦能後重跑一次即可。
+- Loid 賦能組合包：官方資料沒有，手動維護在 COLLECTIONS（依 Warframe Wiki）
 """
 import json
 import lzma
@@ -39,6 +40,79 @@ EXTRA_DROPS = {
     'Pax Charge': [['Solaris United (Rude Zuud), Old Mate', 100]],
     'Pax Soar': [['Solaris United (Rude Zuud), Old Mate', 100]],
 }
+
+
+# Loid 的賦能組合包（Arcane Collection，200 Vosfor + 50,000 星幣，一包 3 個）：官方掉落表沒有，
+# 依 Warframe Wiki（wiki.warframe.com/w/Loid_(Original)，2026-10-19 版）整理。
+# 格式：組合包 → [(單一賦能每欄機率 %, [賦能...]), ...]
+COLLECTIONS = {
+    'Cavia': [
+        (22.5, ['Melee Fortification', 'Melee Retaliation']),
+        (5.56, ['Arcane Battery', 'Arcane Ice Storm', 'Melee Afflictions', 'Melee Animosity', 'Melee Exposure',
+                'Melee Influence', 'Melee Vortex', 'Secondary Fortifier', 'Secondary Surge']),
+        (2.5, ['Melee Crescendo', 'Melee Duplicate']),
+    ],
+    'Duviri': [
+        (22.5, ['Arcane Intention', 'Magus Aggress']),
+        (7.14, ['Arcane Power Ramp', 'Primary Blight', 'Primary Exhilarate', 'Primary Obstruct', 'Shotgun Vendetta',
+                'Akimbo Slip Shot', 'Secondary Outburst']),
+        (1.67, ['Arcane Reaper', 'Longbow Sharpshot', 'Secondary Shiver']),
+    ],
+    'Eidolon': [
+        (6.67, ['Arcane Consequence', 'Arcane Ice', 'Arcane Momentum', 'Arcane Nullifier', 'Arcane Tempo', 'Arcane Warmth']),
+        (2.69, ['Arcane Acceleration', 'Arcane Agility', 'Arcane Awakening', 'Arcane Deflection', 'Arcane Eruption',
+                'Arcane Guardian', 'Arcane Healing', 'Arcane Phantasm', 'Arcane Resistance', 'Arcane Strike',
+                'Arcane Trickery', 'Arcane Velocity', 'Arcane Victory']),
+        (2.5, ['Arcane Aegis', 'Arcane Arachne', 'Arcane Avenger', 'Arcane Fury', 'Arcane Precision', 'Arcane Pulse',
+               'Arcane Rage', 'Arcane Ultimatum']),
+        (1.67, ['Arcane Barrier', 'Arcane Energize', 'Arcane Grace']),
+    ],
+    'Holdfasts': [
+        (5.26, ['Arcane Blessing', 'Arcane Rise', 'Molt Augmented', 'Molt Efficiency', 'Molt Reconstruct', 'Molt Vigor',
+                'Fractalized Reset', 'Primary Frostbite', 'Cascadia Accuracy', 'Cascadia Empowered', 'Cascadia Flare',
+                'Cascadia Overcharge', 'Conjunction Voltage', 'Emergence Dissipate', 'Emergence Renewed',
+                'Emergence Savior', 'Eternal Eradicate', 'Eternal Logistics', 'Eternal Onslaught']),
+    ],
+    'Höllvania': [
+        (11.88, ['Arcane Bellicose', 'Arcane Camisado', 'Arcane Crepuscular', 'Arcane Impetus', 'Arcane Truculence',
+                 'Melee Doughty', 'Primary Crux', 'Secondary Enervate']),
+        (1.67, ['Arcane Escapist', 'Arcane Hot Shot', 'Arcane Universal Fallout']),
+    ],
+    'Necralisk': [
+        (8.33, ['Arcane Double Back', 'Arcane Steadfast', 'Theorem Contagion', 'Theorem Demulcent', 'Theorem Infection',
+                'Primary Plated Round', 'Secondary Encumber', 'Secondary Kinship', 'Residual Boils', 'Residual Malodor',
+                'Residual Shock', 'Residual Viremia']),
+    ],
+    'Ostron': [
+        (15, ['Magus Husk', 'Magus Vigor', 'Virtuos Null', 'Virtuos Tempo']),
+        (4.29, ['Exodia Triumph', 'Exodia Valor', 'Magus Cadence', 'Magus Cloud', 'Magus Replenish', 'Virtuos Fury',
+                'Virtuos Strike']),
+        (1.25, ['Exodia Brave', 'Exodia Force', 'Exodia Hunt', 'Exodia Might', 'Magus Elevate', 'Magus Nourish',
+                'Virtuos Ghost', 'Virtuos Shadow']),
+    ],
+    'Solaris': [
+        (8.57, ['Magus Accelerant', 'Magus Anomaly', 'Magus Drive', 'Magus Firewall', 'Magus Overload', 'Virtuos Spike',
+                'Virtuos Surge']),
+        (7.5, ['Magus Glitch', 'Magus Repair', 'Virtuos Forge', 'Virtuos Trojan']),
+        (1.25, ['Pax Bolt', 'Pax Charge', 'Pax Seeker', 'Pax Soar', 'Magus Destruct', 'Magus Lockdown', 'Magus Melt',
+                'Magus Revert']),
+    ],
+    'Steel': [
+        (9.09, ['Arcane Blade Charger', 'Arcane Bodyguard', 'Arcane Pistoleer', 'Arcane Primary Charger', 'Arcane Tanker',
+                'Primary Deadhead', 'Primary Dexterity', 'Primary Merciless', 'Secondary Deadhead', 'Secondary Dexterity',
+                'Secondary Merciless']),
+    ],
+}
+
+
+def collection_drops():
+    """賦能英文名 → [[來源, 機率], ...]"""
+    out = {}
+    for pack, groups in COLLECTIONS.items():
+        for chance, names in groups:
+            for n in names:
+                out.setdefault(n, []).append(['Loid Arcane Collection: ' + pack, chance])
+    return out
 
 
 def unreleased(a):
@@ -90,6 +164,7 @@ def main():
     print('下載 WFCD Arcanes.json…', file=sys.stderr)
     wfcd = json.loads(get(WFCD))
 
+    packs = collection_drops()
     rows, missing, skipped, internal = [], [], [], []
     for a in wfcd:
         u = a['uniqueName']
@@ -112,7 +187,7 @@ def main():
         for d in a.get('drops') or []:
             loc, ch = d['location'], round(float(d['chance']), 2)
             drops[loc] = max(ch, drops.get(loc, 0))
-        for loc, ch in EXTRA_DROPS.get(a['name'], []):
+        for loc, ch in EXTRA_DROPS.get(a['name'], []) + packs.get(a['name'], []):
             drops.setdefault(loc, ch)
         drops = sorted(drops.items(), key=lambda x: -x[1])
         rows.append([en[u]['name'], tc[u]['name'], cat, rarity, effect(tc[u]), [[l, c] for l, c in drops]])
@@ -132,7 +207,10 @@ def main():
     if internal:
         print('內部輔助物件、已略過：' + ', '.join(internal), file=sys.stderr)
     names = [r[0] for r in rows]
-    dup = sorted({n for n in names if names.count(n) > 1})
+    unknown = sorted(set(packs) - set(names))
+    if unknown:
+        raise SystemExit('COLLECTIONS 裡有對不到的賦能名稱，請檢查拼字：' + ', '.join(unknown))
+    dup =sorted({n for n in names if names.count(n) > 1})
     if dup:
         raise SystemExit('有重複的賦能名稱，請檢查：' + ', '.join(dup))
     if skipped:
