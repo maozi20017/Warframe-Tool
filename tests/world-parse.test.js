@@ -88,6 +88,14 @@ test('對照表查不到時：節點與任務類型用原始代碼，物品從�
   assert.equal(out.invasions[0].completed, true);
 });
 
+test('任務代碼查不到但節點表有類型時（例如虛空決戰）：用節點表的類型', () => {
+  const at = { $date: { $numberLong: '1796549031067' } };
+  const out = plain(P.parse({
+    ActiveMissions: [{ _id: { $oid: 'x2' }, Activation: at, Expiry: at, Node: 'SolNode233', MissionType: 'MT_ARMAGEDDON', Modifier: 'VoidT1' }],
+  }));
+  assert.equal(out.fissures[0].missionType, 'Void Armageddon');
+});
+
 test('不是世界狀態的資料會丟出錯誤（讓呼叫端改用備援來源）', () => {
   assert.throws(() => P.parse(null));
   assert.throws(() => P.parse({ error: 'x' }));
