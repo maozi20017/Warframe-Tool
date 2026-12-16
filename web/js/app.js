@@ -18,10 +18,12 @@
   }
 
   /* ───────────────────────── 分頁 ───────────────────────── */
-  const TABS = ['Cetus', 'World', 'Relics', 'Acquire', 'Lich', 'Arcanes'];
+  const TABS = ['Cetus', 'World', 'Tasks', 'Relics', 'Acquire', 'Lich', 'Arcanes', 'Baro', 'Mine'];
   const tabs = TABS.map((k) => [$('tabBtn' + k), $('tab' + k)]);
   let lichMounted = false;
   let arcanesMounted = false;
+  let baroMounted = false;
+  let mine = null;
   function selectTab(key) {
     tabs.forEach(([btn, panel], i) => {
       btn.setAttribute('aria-selected', String(TABS[i] === key));
@@ -36,7 +38,21 @@
       $('q').placeholder = activeBrowser.placeholder;
       activeBrowser.start();
     }
+    // Prime Resurgence 發光框只在遺物頁籤出現，點進頁籤時順便更新（15 分鐘內不重抓）
+    resurgenceUi.show(key === 'Relics');
+    if (key === 'Relics') WFResurgence.load(false);
     if (key === 'World') WFWorldTab.mount($('worldRoot'));
+    if (key === 'Tasks') WFTasksTab.mount($('tasksRoot'));
+    if (key === 'Baro') {
+      if (!baroMounted) { baroMounted = true; WFBaro.mount($('baroRoot')); }
+      WFBaro.load(false);
+    }
+    if (key === 'Mine') {
+      if (!mine) mine = WFMine.mount($('mineRoot'), mineOpts);
+      WFResurgence.load(false);
+      WFBaro.load(false);
+      mine.refresh();
+    }
     if (key === 'Lich' && !lichMounted) {
       lichMounted = true;
       WFLich.mount($('lichGroups'), $('lichOnlyMissing'), $('lichTotal'));
@@ -47,6 +63,9 @@
     }
   }
   tabs.forEach(([btn], i) => btn.addEventListener('click', () => selectTab(TABS[i])));
+
+  // 搜尋框旁發光的 Prime Resurgence 面板；點裡面的遺物就跳到那顆遺物的內容頁（browsers 建好後才有 showRelic）
+  const resurgenceUi = WFResurgence.mount($('resWrap'), (name) => browsers.relics.showRelic(name));
 
   /* ───────────────────────── 時間格式 ───────────────────────── */
   const hhmm = (t) => {
@@ -334,8 +353,10 @@
               r.rewards.some((w) => hit(w.full))))
           .map((r) => ({ kind: 'relic', name: r.name, ok: r.avail }));
       }
+      const missing = !!(ui.onlyMissing && ui.onlyMissing.checked);
+      const owned = WFPersonal.read(WFPersonal.K.owned, {});
       return idx.items
-        .filter((it) => it.prime === prime && it.kind === ui.cat.value && (!wt || it.wt === wt) && (!only || it.avail) && (!q || hit(it.name)))
+        .filter((it) => it.prime === prime && it.kind === ui.cat.value && (!wt || it.wt === wt) && (!only || it.avail) && (!q || hit(it.name)) && !(missing && owned[it.name]))
         .map((it) => ({ kind: 'item', name: it.name, ok: it.avail, rd: it.rd }))
         .sort(byDate());
     }
@@ -352,19 +373,30 @@
       const list = gridEntries();
       if (!list.length) return el('div', { class: 'empty', text: '找不到符合的項目。' });
       // 原版一律可獲取，不用標示；遺物與 Prime 標「可獲取／入庫中」
+      const owned = WFPersonal.read(WFPersonal.K.owned, {});
       const tiles = el('div', { class: 'tiles' + (isRelicCat() ? ' relic' : '') },
-        ...list.map((e) => el('button', { type: 'button', class: 'tile ' + (e.ok ? 'ok' : 'off'), title: e.name + (e.rd ? '　' + e.rd : ''), 'data-kind': e.kind, 'data-name': e.name },
-          el('b', { text: e.kind === 'relic' ? WFI18n.relic(e.name) : WFI18n.name(e.name) }),
-          prime ? el('small', { text: e.ok ? '可獲取' : '入庫中' }) : null)));
+        ...list.map((e) => {
+          const own = e.kind === 'item' && owned[e.name];
+          if (own) {
+            return el('button', { type: 'button', class: 'tile own', title: e.name, 'data-kind': e.kind, 'data-name': e.name },
+              el('b', { text: WFI18n.name(e.name) }), el('small', { text: '已擁有' }));
+          }
+          const sale = e.kind === 'relic' && !e.ok && WFResurgence.has(e.name); // 任務掉不到，但 Varzia 現在有賣
+          return el('button', { type: 'button', class: 'tile ' + (sale ? 'sale' : e.ok ? 'ok' : 'off'), title: e.name + (e.rd ? '　' + e.rd : ''), 'data-kind': e.kind, 'data-name': e.name },
+            el('b', { text: e.kind === 'relic' ? WFI18n.relic(e.name) : WFI18n.name(e.name) }),
+            prime ? el('small', { text: sale ? 'Varzia 販售中' : e.ok ? '可獲取' : '入庫中' }) : null);
+        }));
       return el('div', null, el('div', { class: 'muted count', text: '共 ' + list.length + ' 個，點選查看內容' }), tiles);
     }
 
     /* ── 詳細頁 ── */
-    function detailHead(title, ok, note) {
+    function detailHead(title, ok, note, sale) {
       return el('div', { class: 'detail-head' },
         el('button', { type: 'button', class: 'btn back', text: '← 返回' }),
         el('h2', { text: title }),
-        prime ? el('span', { class: 'badge ' + (ok ? 'ok' : 'off'), text: ok ? '可獲取' : '入庫中無法獲取' }) : null,
+        prime ? (sale
+          ? el('span', { class: 'badge sale', text: 'Varzia 販售中' })
+          : el('span', { class: 'badge ' + (ok ? 'ok' : 'off'), text: ok ? '可獲取' : '入庫中無法獲取' })) : null,
         note ? el('span', { class: 'muted', text: note }) : null);
     }
 
@@ -401,14 +433,22 @@
       if (c.n > 1) name.append(el('small', { text: '× ' + c.n }));
       let src;
       if (c.full) src = relicSources(c.full);
-      else if (!prime) src = dropSources(c, acq);
+      else if (!prime || c.drops) src = dropSources(c, acq); // 原版，或不從遺物掉的 Prime 部件（任務掉落）
       else src = el('div', { class: 'none', text: '遺物資料裡沒有這個部件（可能只從 Prime Access 取得）' });
       return el('div', { class: 'part-row' }, name, src);
     }
 
+    // 不從遺物取得、改由佩麗塔叛亂掉落或跟羅瑟兌換的 Prime 武器。API 沒有商店資料，手動維護（官方 wiki 各武器頁）
+    const PERITA_PRIME = new Set(['Galariak Prime', 'Sagek Prime']);
+    const fromRelics = (it) => it.parts.some((c) => c.full);
+
     /** 原版的取得方式：巫妖武器、氏族研究（哪個實驗室、前置研究）與商店價格 */
     function acquisition(it) {
       const rows = [];
+      if (PERITA_PRIME.has(it.name)) {
+        rows.push(['任務掉落：佩麗塔叛亂，輪次 A', '要先完成《遠古和平》任務；各部件的掉落地點與機率見下方']);
+        rows.push(['羅瑟的商店（解剖聖堂的大教堂）', '用火核兌換藍圖：主藍圖 35、部件藍圖各 25，整套 85 火核；火核從墮落淵獄取得']);
+      }
       // Kuva／Tenet 武器：不是掉落也不是研究，是從巫妖／姐妹身上拿的
       if (/^Kuva /.test(it.name)) rows.push(['赤毒巫妖', '從赤毒巫妖身上獲得']);
       if (/^Tenet /.test(it.name)) rows.push(['Parvos 姐妹', '從 Parvos 姐妹身上獲得']);
@@ -431,13 +471,24 @@
           el('li', null, el('div', null, el('span', { text: head }), el('div', { class: 'where', text: note }))))));
     }
 
+    /** 詳細頁標題旁：加入願望清單的星星、已擁有勾選 */
+    function personalControls(name) {
+      const wished = WFWish.has('item', name);
+      const own = el('input', { type: 'checkbox', 'data-owned': name, 'aria-label': '我已擁有 ' + name });
+      own.checked = !!WFPersonal.read(WFPersonal.K.owned, {})[name];
+      return [
+        WFWish.visible ? el('button', { type: 'button', class: 'star' + (wished ? ' on' : ''), 'data-star': name, 'aria-pressed': String(wished), title: wished ? '從願望清單移除' : '加入願望清單', text: wished ? '★' : '☆' }) : null,
+        el('label', { class: 'check own' }, own, '已擁有')].filter(Boolean);
+    }
+
     function itemDetail(it) {
       const box = el('div', null, detailHead(WFI18n.name(it.name), it.avail, it.name + (it.rd ? '　引入 ' + it.rd : '')));
+      box.firstChild.append(...personalControls(it.name));
       if (it.res.length) {
         box.append(el('div', { class: 'mats' }, el('span', { class: 'muted', text: '製作素材：' }),
           ...it.res.map((r) => el('span', { class: 'chip', title: r.name, text: WFI18n.name(r.name) + ' × ' + r.n }))));
       }
-      const acq = prime ? null : acquisition(it);
+      const acq = prime && fromRelics(it) ? null : acquisition(it); // 從遺物取得的 Prime 不用顯示取得方式
       if (acq) box.append(acq);
       if (it.parts.length) it.parts.forEach((c) => box.append(partRow(c, !!acq)));
       else box.append(el('div', { class: 'empty', text: '沒有藍圖部件，只需要上面的素材。' }));
@@ -461,7 +512,9 @@
 
     function relicWhere(r) {
       if (!r.sources.length) {
-        return el('div', { class: 'none', text: '目前沒有任務或賞金會掉落這個遺物（入庫中）。可留意 Varzia 限時販售。' });
+        return el('div', { class: 'none', text: WFResurgence.has(r.name)
+          ? '目前沒有任務或賞金會掉落這個遺物（入庫中），但 Varzia（Prime Resurgence）現在有販售，用 Aya 購買。'
+          : '目前沒有任務或賞金會掉落這個遺物（入庫中）。可留意 Varzia 限時販售。' });
       }
       const all = groupSources(r.sources);
       const modes = [...new Set(all.map((g) => g.mode))].sort((a, b) => a.localeCompare(b, 'zh-TW'));
@@ -516,7 +569,7 @@
     function relicDetail(r) {
       const refine = refineNow();
       const rows = r.rewards.slice().sort((a, b) => a.rarity - b.rarity || b.chance[refine] - a.chance[refine]);
-      return el('div', null, detailHead(WFI18n.relic(r.name), r.avail, r.name),
+      return el('div', null, detailHead(WFI18n.relic(r.name), r.avail, r.name, !r.avail && WFResurgence.has(r.name)),
         el('div', { class: 'part-row' },
           el('div', { class: 'part-name' }, '內容物', el('small', { text: WFI18n.refine(WFRelics.STATES[refine]) + '的機率' }), refineRadios(refine)),
           el('ul', { class: 'rw' }, ...rows.map((w) =>
@@ -554,6 +607,15 @@
     }
 
     ui.results.addEventListener('click', (e) => {
+      const star = e.target.closest('.star');
+      if (star) {
+        const on = WFWish.toggle('item', star.dataset.star);
+        star.classList.toggle('on', on);
+        star.setAttribute('aria-pressed', String(on));
+        star.textContent = on ? '★' : '☆';
+        star.title = on ? '從願望清單移除' : '加入願望清單';
+        return;
+      }
       const tile = e.target.closest('.tile');
       const link = e.target.closest('.link');
       if (tile) {
@@ -574,6 +636,15 @@
         window.scrollTo(0, prev ? prev.scroll : gridScroll);
       }
     });
+
+    ui.results.addEventListener('change', (e) => {
+      const n = e.target.dataset && e.target.dataset.owned;
+      if (!n) return;
+      const owned = WFPersonal.read(WFPersonal.K.owned, {});
+      if (e.target.checked) owned[n] = true; else delete owned[n];
+      WFPersonal.write(WFPersonal.K.owned, owned);
+    });
+    if (ui.onlyMissing) ui.onlyMissing.addEventListener('change', () => toList());
 
     // 換類別／分類／搜尋／排序＝回到清單；精煉與「只顯示可獲取」留在目前畫面
     const toList = () => { detail = null; trail = []; render(); };
@@ -598,6 +669,31 @@
       placeholder,
       get query() { return query; },
       setQuery(q) { query = q; toList(); },
+      /** 直接打開某顆遺物的內容頁（Prime Resurgence 面板用）；搜尋字清掉，按返回回到遺物清單 */
+      showRelic(name) {
+        query = '';
+        if (activeBrowser === view) $('q').value = '';
+        ui.cat.value = 'relic';
+        trail = [];
+        gridScroll = 0;
+        detail = { kind: 'relic', name };
+        render();
+        window.scrollTo(0, 0);
+      },
+      /** 直接打開某個戰甲／武器的詳細頁（「我的」頁用） */
+      showItem(name) {
+        const it = shared.index && shared.index.byName.get(name);
+        if (!it) return;
+        query = '';
+        if (activeBrowser === view) $('q').value = '';
+        ui.cat.value = it.kind;
+        if (ui.wt) ui.wt.value = '';
+        trail = [];
+        gridScroll = 0;
+        detail = { kind: 'item', name };
+        render();
+        window.scrollTo(0, 0);
+      },
       start() { if (!shared.data && !shared.busy) loadShared(false); },
       status,
       render,
@@ -610,7 +706,44 @@
     relics: createBrowser($('tabRelics'), 'prime', '輸入中文或英文名稱，例如 Mag Prime、古紀 A1、Forma'),
     acquire: createBrowser($('tabAcquire'), 'base', '輸入中文或英文名稱，例如 Mag、螺釘步槍'),
   };
+  // 資料更新時，遺物格子上「Varzia 販售中」的標示也要重畫
+  WFResurgence.state.listeners.push(() => browsers.relics.render());
   let activeBrowser = null;
+
+  /* 「我的」頁籤：願望清單等。遺物資料載入完、裂縫更新時，在那個頁籤時重畫 */
+  const mineOpts = {
+    getShared: () => shared,
+    ensureShared: () => { if (!shared.data && !shared.busy) loadShared(false); },
+    openItem(name) {
+      const it = shared.index && shared.index.byName.get(name);
+      if (!it) return;
+      selectTab(it.prime ? 'Relics' : 'Acquire');
+      (it.prime ? browsers.relics : browsers.acquire).showItem(name);
+    },
+    openRelic(name) { selectTab('Relics'); browsers.relics.showRelic(name); },
+  };
+  const mineVisible = () => !$('tabMine').hidden;
+  shared.views.push({ status() {}, render() { if (mine && mineVisible()) mine.render(); } });
+  WFWorldTab.listeners.push(() => { if (mine && mineVisible()) mine.render(); });
+  WFBaro.state.listeners.push(() => { if (mine && mineVisible()) mine.render(); });
+
+  // 新一輪 Resurgence 賣到願望清單上的 Prime 時提醒一次
+  WFResurgence.state.listeners.push((d) => {
+    if (mine && mineVisible()) mine.render();
+    if (!d || !d.active) return;
+    const wish = WFWish.shownEntries().filter((e) => e.type === 'item' && (d.primes || []).some((p) => WFWish.matchesName(e.name, p)));
+    if (!wish.length) return;
+    const store = WFPersonal.read(WFPersonal.K.seen, {});
+    const key = String(d.start);
+    const done = store.resurgence || {};
+    const fresh = wish.filter((e) => !done[key + ':' + e.name]);
+    if (!fresh.length) return;
+    const next = {};
+    wish.forEach((e) => { next[key + ':' + e.name] = true; });
+    store.resurgence = next;
+    try { localStorage.setItem(WFPersonal.K.seen, JSON.stringify(store)); } catch (e) { /* ignore */ }
+    WFNotify.fire('Varzia 賣你想要的 Prime', fresh.map((e) => WFI18n.name(e.name)).join('、') + '（Prime Resurgence）');
+  });
   $('q').addEventListener('input', () => { if (activeBrowser) activeBrowser.setQuery($('q').value); });
 
   /* ───────────────────────── 啟動 ───────────────────────── */
@@ -620,8 +753,11 @@
     const v = localStorage.getItem('wf.tab') || '';
     startTab = /^\d$/.test(v) ? ['Cetus', 'Relics', 'Lich', 'Arcanes'][Number(v)] || 'Cetus' : v;
   } catch (e) { /* ignore */ }
+  WFBaro.boot(); // 有願望清單時，背景定時看 Baro 有沒有帶你想要的
+  if (WFWish.shownEntries().length) WFResurgence.load(false); // 背景確認 Varzia 這輪有沒有願望上的 Prime
   WFWorldTab.boot(); // 有裂縫／入侵提醒時，不用打開那個頁籤也會在背景抓資料
-  selectTab(TABS.includes(startTab) ? startTab : 'Cetus');
+  // 隱藏中的頁籤（按鈕有 hidden）即使是上次停留的，也回到第一頁
+  selectTab(TABS.includes(startTab) && !$('tabBtn' + startTab).hidden ? startTab : 'Cetus');
 
   // 網頁版：註冊 service worker（可離線開啟、可加到主畫面）。exe 是 file:// 不適用
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
