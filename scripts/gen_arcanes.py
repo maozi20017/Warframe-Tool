@@ -9,14 +9,14 @@
 - Loid 賦能組合包：官方資料沒有，手動維護在 COLLECTIONS（依 Warframe Wiki）
 """
 import json
-import lzma
 import re
 import sys
-import urllib.request
 from datetime import date
 from pathlib import Path
 
-PE = 'https://content.warframe.com/PublicExport/'
+import wfexport
+from wfexport import get
+
 WFCD = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Arcanes.json'
 OUT = Path(__file__).resolve().parent.parent / 'web' / 'js' / 'arcanes-data.js'
 
@@ -121,29 +121,8 @@ def unreleased(a):
     return a.get('type') == 'Arcane' and not a.get('wikiAvailable') and not a.get('drops')
 
 
-def get(url):
-    with urllib.request.urlopen(url, timeout=120) as r:
-        return r.read()
-
-
-def lzma_alone(data):
-    """官方索引檔是 LZMA alone 格式，結尾可能多出位元組；逐段解到出錯為止。"""
-    dec = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE)
-    out = b''
-    try:
-        for i in range(0, len(data), 64):
-            out += dec.decompress(data[i:i + 64])
-    except lzma.LZMAError:
-        pass
-    return out.decode('utf-8')
-
-
 def export(lang):
-    index = lzma_alone(get(PE + 'index_' + lang + '.txt.lzma'))
-    name = next(l for l in index.split() if l.startswith('ExportRelicArcane_'))
-    raw = get(PE + 'Manifest/' + name).decode('utf-8')
-    raw = re.sub(r'[\x00-\x1f]', ' ', raw)  # 官方 JSON 字串裡有未跳脫的換行
-    return {x['uniqueName']: x for x in json.loads(raw)['ExportRelicArcane']}
+    return {x['uniqueName']: x for x in wfexport.export('RelicArcane', lang)}
 
 
 def effect(entry):
