@@ -157,11 +157,61 @@ class CheckTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             gen_items.check(data(weapons=['Braton'] + ['W%d' % i for i in range(90)]), old)
 
+    def full(self, priced=100, sourced=20, dropped=100):
+        d = data(frames=['Excalibur'] + ['F%d' % i for i in range(99)])
+        for i, f in enumerate(d['frames']):
+            f['releaseDate'] = '2020-01-01' if i < priced else ''
+            f['components'] = [{'name': 'Chassis', 'drops': [{'location': 'x'}] if i < dropped else []}]
+        d['tables'] = [{'missionRewards': {'Earth': {'N': {'gameMode': 'Defense', 'rewards': [
+            {'itemName': 'Lith X%d Relic' % i, 'chance': 1.0} for i in range(sourced)]}}}}]
+        return d
+
+    def test_wfstat_fields_vanished(self):
+        """warframestat 當天掛掉：價格與引入日期全空 → 不更新（不然正式網站會少價格、少 Simaris 來源）"""
+        import gen_items
+        with self.assertRaises(SystemExit):
+            gen_items.check(self.full(priced=0), self.full())
+
+    def test_relic_sources_vanished(self):
+        """官方任務表改版解析不到：遺物全變成無法獲取 → 不更新"""
+        import gen_items
+        with self.assertRaises(SystemExit):
+            gen_items.check(self.full(sourced=0), self.full())
+
+    def test_part_drops_vanished(self):
+        import gen_items
+        with self.assertRaises(SystemExit):
+            gen_items.check(self.full(dropped=50), self.full())
+        gen_items.check(self.full(), self.full())
+
     def test_missing_anchor(self):
         import gen_items
         for bad in (data(frames=['Ash']), data(weapons=['Lato']), data(relics=['Axi B2'])):
             with self.assertRaises(SystemExit):
                 gen_items.check(bad, None)
+
+
+class SteelExtraTest(unittest.TestCase):
+    """Follie 的狩獵沒有遺物，但 relics.js 的 steelLocations 要靠「節點 (Extra)」表標出鋼韌之道"""
+
+    def follie(self):
+        d = drops()
+        table = lambda c: {'gameMode': "Follie's Hunt", 'rewards': {'A': [{'itemName': 'Follie Chassis Blueprint', 'chance': c}]}}
+        d['missionRewards'] = {'Venus': {'Vesper Relay': table(5.0), 'Vesper Relay (Extra)': table(6.0)}}
+        return d
+
+    def test_relic_tables_keep_extra_and_base_nodes(self):
+        import gen_items
+        venus = gen_items.relic_tables(self.follie())[0]['missionRewards']['Venus']
+        self.assertEqual(venus['Vesper Relay (Extra)']['rewards']['A'][0]['chance'], 6.0)
+        self.assertEqual(venus['Vesper Relay']['rewards']['A'][0]['chance'], 5.0)
+
+    def test_official_drops_use_base_location_for_both_tables(self):
+        """同 warframestat：地點不帶 (Extra)、兩筆機率都留，relics.js 再把 Extra 那筆標成鋼韌之道"""
+        import gen_items
+        got = sorted(gen_items.drop_index(self.follie())['Follie Chassis Blueprint'].items())
+        loc = "Venus/Vesper Relay (Follie's Hunt), Rotation A"
+        self.assertEqual(got, [((loc, False), 5.0), ((loc, True), 6.0)])
 
 
 class UnchangedTest(unittest.TestCase):

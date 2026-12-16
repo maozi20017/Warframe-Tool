@@ -51,17 +51,20 @@ def _items(rewards):
 
 
 def drop_index(drops):
-    """物品名稱 → {地點: 機率}（同一地點多個階段取最高）"""
+    """物品名稱 → {(地點, 是否 Extra 表): 機率}（同一地點多個階段取最高）。
+    「節點 (Extra)」表的地點不帶 (Extra)、跟一般表分開記（同 warframestat），relics.js 再把它標成鋼韌之道。"""
     idx = {}
 
-    def add(name, loc, chance):
+    def add(name, loc, chance, extra=False):
         m = idx.setdefault(name, {})
-        m[loc] = max(round(chance, 2), m.get(loc, 0))
+        m[(loc, extra)] = max(round(chance, 2), m.get((loc, extra), 0))
 
     for planet, nodes in drops['missionRewards'].items():
         for node, m in nodes.items():
+            extra = node.endswith(' (Extra)')
+            base = node[:-len(' (Extra)')] if extra else node
             for r, x in _items(m['rewards']):
-                add(x['itemName'], '%s/%s (%s)%s' % (planet, node, m['gameMode'], _rot(r)), x['chance'])
+                add(x['itemName'], '%s/%s (%s)%s' % (planet, base, m['gameMode'], _rot(r)), x['chance'], extra)
     for t in drops['transientRewards']:
         for r, x in _items(t['rewards']):
             add(x['itemName'], t['objectiveName'] + _rot(r), x['chance'])
@@ -91,7 +94,7 @@ def build_items(ex, drops, wfstat):
     def official_drops(candidates):
         for n in candidates:
             if n in where:
-                return [{'location': loc, 'type': n, 'chance': c} for loc, c in where[n].items()]
+                return [{'location': loc, 'type': n, 'chance': c} for (loc, _), c in where[n].items()]
         return []
 
     def item(x, kind, category):
@@ -166,6 +169,10 @@ def relic_tables(drops):
     missions = {}
     for planet, nodes in drops['missionRewards'].items():
         for node, m in nodes.items():
+            if node.endswith(' (Extra)') or node + ' (Extra)' in nodes:
+                # 有 Extra 表的節點整份保留：relics.js 的 steelLocations 用它標出鋼韌之道（Follie 的狩獵沒有遺物）
+                missions.setdefault(planet, {})[node] = m
+                continue
             kept = _keep(m['rewards'])
             if kept:
                 missions.setdefault(planet, {})[node] = dict(m, rewards=kept)
@@ -184,6 +191,30 @@ def _relic_names(d):
     return {(r['tier'], r['relicName']) for r in d['relics']}
 
 
+def _sourced_relics(d):
+    """在掉落表裡出現的遺物（＝可獲取）"""
+    names = set()
+    for table in d.get('tables', []):
+        for rows in table.values():
+            nodes = [m for ns in rows.values() for m in ns.values()] if isinstance(rows, dict) else rows
+            for m in nodes:
+                names.update(x['itemName'] for _, x in _items(m['rewards']) if _is_relic(x))
+    return names
+
+
+def _metrics(d):
+    items = d['frames'] + d['weapons']
+    return [
+        ('遺物', len(_relic_names(d))),
+        ('戰甲', len(d['frames'])),
+        ('武器', len(d['weapons'])),
+        ('有掉落地點的遺物', len(_sourced_relics(d))),
+        ('有掉落資料的部件', sum(1 for x in items for c in x.get('components', []) if c.get('drops'))),
+        # warframestat 當天掛掉時價格／引入日期會全空
+        ('有價格或引入日期的物品', sum(1 for x in items if x.get('marketCost') or x.get('releaseDate'))),
+    ]
+
+
 def check(new, old):
     """產生的資料不合理就停（SystemExit），不寫檔、排程不 commit"""
     if ANCHOR_RELIC not in _relic_names(new):
@@ -192,10 +223,7 @@ def check(new, old):
         if name not in {x['name'] for x in new[key]}:
             raise SystemExit('找不到 %s，官方資料可能改版或沒抓完整' % name)
     if old:
-        sizes = [('遺物', len(_relic_names(new)), len(_relic_names(old))),
-                 ('戰甲', len(new['frames']), len(old['frames'])),
-                 ('武器', len(new['weapons']), len(old['weapons']))]
-        for label, n, o in sizes:
+        for (label, n), (_, o) in zip(_metrics(new), _metrics(old)):
             if n < o * (1 - MAX_SHRINK):
                 raise SystemExit('%s數量從 %d 降到 %d，超過 %d%%，先不更新' % (label, o, n, MAX_SHRINK * 100))
 
