@@ -164,6 +164,15 @@ class CheckTest(unittest.TestCase):
                 gen_items.check(bad, None)
 
 
+class UnchangedTest(unittest.TestCase):
+    def test_only_date_differs_counts_as_unchanged(self):
+        import gen_items
+        old = dict(data(), updated='2026-12-15')
+        self.assertTrue(gen_items.unchanged(dict(data(), updated='2026-12-16'), old))
+        self.assertFalse(gen_items.unchanged(dict(data(frames=['Excalibur', 'Brysko']), updated='2026-12-16'), old))
+        self.assertFalse(gen_items.unchanged(dict(data(), updated='2026-12-16'), None))
+
+
 class RelicTablesTest(unittest.TestCase):
     def test_only_relic_rewards_kept(self):
         import gen_items

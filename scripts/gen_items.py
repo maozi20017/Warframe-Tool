@@ -200,6 +200,14 @@ def check(new, old):
                 raise SystemExit('%s數量從 %d 降到 %d，超過 %d%%，先不更新' % (label, o, n, MAX_SHRINK * 100))
 
 
+def unchanged(new, old):
+    """除了更新日期以外都一樣 → 不重寫檔案（排程才不會每天都 commit）"""
+    if not old:
+        return False
+    strip = lambda d: {k: v for k, v in d.items() if k != 'updated'}
+    return strip(new) == strip(old)
+
+
 def _slim(items):
     """只留網頁用得到的欄位"""
     keep_drop = ('location', 'type', 'chance')
@@ -246,7 +254,11 @@ def main():
         'tc': {x['name']: tc[x['uniqueName']] for x in frames + weapons
                if tc.get(x['uniqueName']) and tc[x['uniqueName']] != x['name']},
     }
-    check(data, _read_old())
+    old = _read_old()
+    check(data, old)
+    if unchanged(data, old):
+        print('資料沒有變化，不更新檔案', file=sys.stderr)
+        return
     body = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     OUT.write_text(
         '/* 自動產生，請勿手改。重新產生：python scripts/gen_items.py（GitHub Actions 每天跑一次）\n'
