@@ -1,6 +1,6 @@
 /* Service worker：讓網頁能離線開啟、能「加到主畫面」。
- * 只快取自己這個網站的檔案；遺物資料（drops.warframestat.us、api.warframestat.us）是跨網域請求，
- * 不經過這裡，仍由 app 自己快取 12 小時。
+ * 只快取自己這個網站的檔案。遺物資料 js/items-data.js（2 MB）不放在下面的預先快取清單，
+ * 第一次用到時才下載，之後同樣走網路優先＋快取；整理後的結果另由 app 存在 localStorage 12 小時。
  * 檔案採「網路優先」，更新網站後使用者重新整理就拿到新版，不用改 VERSION；
  * 只有想強制清掉所有舊快取時才把 VERSION 加一。 */
 const VERSION = 'wf-tools-v1';

@@ -1,0 +1,56 @@
+# 每天從 Warframe 官方資料（PublicExport＋官方掉落表）重新產生遺物／取得方式的資料檔 web/js/items-data.js。
+# dev 與 main 各自用「自己分支上的」產生腳本跑、各自判斷有沒有變化：
+#   - dev 若改了資料格式但還沒合併到 main，正式網站不會拿到新格式的檔案；
+#   - 某天推 main 失敗，隔天會再補上（不會因為 dev 沒變就跳過 main）。
+# 只動資料檔；程式碼的更新照平常流程（功能分支 → dev → main）。Netlify 會自動重新部署。
+# 產生腳本的安全檢查沒過（官方或 warframestat 資料不完整、數量異常）時該分支不更新，工作標示失敗。
+name: 每日更新遺物資料
+
+on:
+  schedule:
+    - cron: '0 20 * * *'  # UTC 20:00＝台灣 04:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [dev, main]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 產生資料
+        run: |
+          if [ ! -f scripts/gen_items.py ]; then
+            echo "這個分支還沒有產生腳本，略過"
+            exit 0
+          fi
+          python -m unittest discover -s tests -p "test_*.py"
+          python scripts/gen_items.py
+
+      - name: 有變化就 commit
+        run: |
+          if git diff --quiet -- web/js/items-data.js; then
+            echo "資料沒有變化"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/js/items-data.js
+          git commit -m "資料：官方物品與掉落表每日更新"
+          git push origin HEAD:${{ matrix.branch }}

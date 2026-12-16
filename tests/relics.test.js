@@ -40,6 +40,16 @@ test('鋼韌之道的掉落地點翻成中文', () => {
   assert.equal(I.source("Venus/Vesper Relay (Follie's Hunt) (Steel Path), Rotation A"), '金星/Vesper 中繼站（Follie 的狩獵）（鋼韌之道），輪次 A');
 });
 
+test('load() 讀 items-data.js 的資料（WFItemsData），不呼叫網路', async () => {
+  const w = load(['names.js', 'research.js', 'i18n.js', 'relics.js']);
+  const r = raw();
+  w.WFItemsData = { relics: r.relics, tables: r.tables, frames: r.frames, weapons: r.weapons };
+  w.fetch = () => { throw new Error('不該呼叫 fetch'); };
+  const { data, stale } = await w.WFRelics.load(false);
+  assert.equal(stale, false);
+  assert.equal(data.items[0].name, 'Follie');
+});
+
 test('沒確認是鋼韌之道的「(Extra)」表不標示', () => {
   const r = raw();
   const m = r.tables[0].missionRewards.Venus;

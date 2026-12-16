@@ -1,14 +1,12 @@
-/* 遺物資料：從 drops.warframestat.us（DE 官方掉落表的 JSON 版）載入、整理、快取。
- * 戰甲／武器清單（含原版）與其部件、原版部件的掉落地點來自 api.warframestat.us。 */
+/* 遺物資料：讀 js/items-data.js（scripts/gen_items.py 從官方 PublicExport＋官方掉落表產生），整理、快取。
+ * 資料檔的格式沿用 drops.warframestat.us／api.warframestat.us 的形狀。 */
 (function (g) {
-  const BASE = 'https://drops.warframestat.us/data/';
-  // relics = 遺物內容；其餘幾張表用來找出「遺物現在從哪裡掉」
-  const RELIC_TABLE = 'relics';
+  const ITEMS_DATA = 'js/items-data.js';
+  // 用來找出「遺物現在從哪裡掉」的幾張掉落表（資料檔 tables 的順序）
   const DROP_TABLES = ['missionRewards', 'transientRewards', 'keyRewards', 'cetusBountyRewards', 'deimosRewards'];
-  const API = 'https://api.warframestat.us/';
   const WEAPON_CATS = ['Primary', 'Secondary', 'Melee', 'Arch-Gun', 'Arch-Melee'];
   const DROP_KEEP = 12; // 原版部件只留機率最高的幾個掉落地點
-  const CACHE_KEY = 'wf.relicdata.v8'; // v8：不從遺物掉的 Prime 部件（Galariak／Sagek）改記任務掉落；v7：Follie 的狩獵鋼韌之道掉落地點另外標示
+  const CACHE_KEY = 'wf.relicdata.v9'; // v9：改讀官方資料產生的 items-data.js；v8：不從遺物掉的 Prime 部件（Galariak／Sagek）改記任務掉落；v7：Follie 的狩獵鋼韌之道掉落地點另外標示
   const CACHE_TTL = 12 * 3600 * 1000;
 
   const STATES = ['Intact', 'Exceptional', 'Flawless', 'Radiant'];
@@ -156,20 +154,24 @@
     return { ts: Date.now(), relics, parts, src, items: compactItems(raw.frames, raw.weapons, parts, steelLocations(raw.tables)) };
   }
 
-  async function getJson(url, label) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(label + ' HTTP ' + res.status);
-    return res.json();
+  /** 插入 <script> 載入資料檔（exe 用 file:// 開，不能 fetch JSON，所以資料做成 .js） */
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error(src + ' 載入失敗'));
+      document.head.appendChild(s);
+    });
   }
-  const fetchJson = (name) => getJson(BASE + name + '.json', name);
 
+  /* 資料檔 js/items-data.js 由 scripts/gen_items.py 從官方 PublicExport＋官方掉落表產生（GitHub Actions 每天更新），
+   * 只在需要遺物資料時才載入（2 MB），不拖慢首頁。 */
   async function fetchFresh() {
-    const [[rel, ...tables], frames, weapons] = await Promise.all([
-      Promise.all([RELIC_TABLE, ...DROP_TABLES].map(fetchJson)),
-      getJson(API + 'warframes?language=en', 'warframes'),
-      getJson(API + 'weapons?language=en', 'weapons'),
-    ]);
-    return build({ relics: rel.relics, tables, frames, weapons });
+    if (!g.WFItemsData) await loadScript(ITEMS_DATA);
+    const d = g.WFItemsData;
+    if (!d || !d.relics) throw new Error('遺物資料載入失敗');
+    return build({ relics: d.relics, tables: d.tables, frames: d.frames, weapons: d.weapons });
   }
 
   function readCache() {
