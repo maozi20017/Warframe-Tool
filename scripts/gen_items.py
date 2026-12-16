@@ -9,7 +9,18 @@
   api.warframestat.us，同一個 uniqueName 有資料才用；新物品沒有的部件掉落改從官方掉落表產生。
 GitHub Actions 每天跑一次（.github/workflows/update-data.yml）。
 """
+import json
 import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import droptables
+import wfexport
+
+DROPTABLES = 'https://www.warframe.com/droptables'
+WFSTAT = 'https://api.warframestat.us/'
+OUT = Path(__file__).resolve().parent.parent / 'web' / 'js' / 'items-data.js'
 
 # 官方 productCategory → 網站的武器分類（同 api.warframestat.us 的 category）
 WEAPON_CATEGORY = {'LongGuns': 'Primary', 'Pistols': 'Secondary', 'Melee': 'Melee',
@@ -127,3 +138,123 @@ def build_items(ex, drops, wfstat):
     weapons = [i for i in (item(x, 'Weapon', WEAPON_CATEGORY[x['productCategory']]) for x in ex['Weapons']
                            if x.get('productCategory') in WEAPON_CATEGORY) if i]
     return frames, weapons
+
+
+# ---- 輸出 ----
+
+RELIC_TABLES = ['missionRewards', 'transientRewards', 'keyRewards', 'cetusBountyRewards', 'deimosRewards']
+ANCHORS = {'frames': 'Excalibur', 'weapons': 'Braton'}
+ANCHOR_RELIC = ('Lith', 'A1')
+MAX_SHRINK = 0.05
+
+
+def _is_relic(x):
+    return x['itemName'].endswith(' Relic')
+
+
+def _keep(rewards):
+    """只留遺物；沒有遺物的輪次拿掉。回傳 None = 整筆不需要"""
+    if isinstance(rewards, list):
+        kept = [x for x in rewards if _is_relic(x)]
+    else:
+        kept = {r: v for r, v in ((r, [x for x in xs if _is_relic(x)]) for r, xs in rewards.items()) if v}
+    return kept or None
+
+
+def relic_tables(drops):
+    """relics.js 判斷「遺物從哪裡掉」用的五張表（形狀同 drops.warframestat.us），只留遺物獎勵以縮小檔案"""
+    missions = {}
+    for planet, nodes in drops['missionRewards'].items():
+        for node, m in nodes.items():
+            kept = _keep(m['rewards'])
+            if kept:
+                missions.setdefault(planet, {})[node] = dict(m, rewards=kept)
+    out = [{'missionRewards': missions}]
+    for key in RELIC_TABLES[1:]:
+        rows = []
+        for t in drops[key]:
+            kept = _keep(t['rewards'])
+            if kept:
+                rows.append(dict(t, rewards=kept))
+        out.append({key: rows})
+    return out
+
+
+def _relic_names(d):
+    return {(r['tier'], r['relicName']) for r in d['relics']}
+
+
+def check(new, old):
+    """產生的資料不合理就停（SystemExit），不寫檔、排程不 commit"""
+    if ANCHOR_RELIC not in _relic_names(new):
+        raise SystemExit('找不到 %s %s 遺物，官方掉落表可能改版或沒抓完整' % ANCHOR_RELIC)
+    for key, name in ANCHORS.items():
+        if name not in {x['name'] for x in new[key]}:
+            raise SystemExit('找不到 %s，官方資料可能改版或沒抓完整' % name)
+    if old:
+        sizes = [('遺物', len(_relic_names(new)), len(_relic_names(old))),
+                 ('戰甲', len(new['frames']), len(old['frames'])),
+                 ('武器', len(new['weapons']), len(old['weapons']))]
+        for label, n, o in sizes:
+            if n < o * (1 - MAX_SHRINK):
+                raise SystemExit('%s數量從 %d 降到 %d，超過 %d%%，先不更新' % (label, o, n, MAX_SHRINK * 100))
+
+
+def _slim(items):
+    """只留網頁用得到的欄位"""
+    keep_drop = ('location', 'type', 'chance')
+    out = []
+    for x in items:
+        comps = []
+        for c in x['components']:
+            y = {'uniqueName': c['uniqueName'], 'name': c['name'], 'itemCount': c['itemCount']}
+            if 'drops' in c:
+                y['drops'] = [{k: d.get(k) for k in keep_drop} for d in c['drops']]
+            comps.append(y)
+        out.append(dict(x, components=comps))
+    return out
+
+
+def _read_old():
+    try:
+        text = OUT.read_text(encoding='utf-8')
+        return json.loads(text[text.index('{', text.index('WFItemsData')):text.rindex('}') + 1])
+    except (OSError, ValueError):
+        return None
+
+
+def main():
+    print('下載官方 PublicExport…', file=sys.stderr)
+    ex = {k: wfexport.export(k, 'en') for k in ('Warframes', 'Weapons', 'Recipes', 'Resources')}
+    tc = {x['uniqueName']: x['name'] for k in ('Warframes', 'Weapons') for x in wfexport.export(k, 'tc')}
+    print('下載官方掉落表…', file=sys.stderr)
+    drops = droptables.parse(wfexport.get(DROPTABLES).decode('utf-8'))
+    print('下載 api.warframestat.us（價格、引入日期、舊物品掉落）…', file=sys.stderr)
+    wfstat = []
+    for kind in ('warframes', 'weapons'):
+        try:
+            wfstat += json.loads(wfexport.get(WFSTAT + kind + '?language=en'))
+        except Exception as e:  # 第三方掛了也照樣產生，只是少了價格與部分掉落來源
+            print('  %s 抓不到（%s），略過' % (kind, e), file=sys.stderr)
+    frames, weapons = build_items(ex, drops, wfstat)
+    data = {
+        'updated': datetime.now(timezone.utc).strftime('%Y-%m-%d'),
+        'relics': [{k: r[k] for k in ('tier', 'relicName', 'state', 'rewards')} for r in drops['relics']],
+        'tables': relic_tables(drops),
+        'frames': _slim(frames),
+        'weapons': _slim(weapons),
+        'tc': {x['name']: tc[x['uniqueName']] for x in frames + weapons
+               if tc.get(x['uniqueName']) and tc[x['uniqueName']] != x['name']},
+    }
+    check(data, _read_old())
+    body = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+    OUT.write_text(
+        '/* 自動產生，請勿手改。重新產生：python scripts/gen_items.py（GitHub Actions 每天跑一次）\n'
+        ' * 來源：官方 PublicExport＋官方掉落表；價格、引入日期與舊物品掉落補自 api.warframestat.us。 */\n'
+        'window.WFItemsData = ' + body + ';\n', encoding='utf-8', newline='\n')
+    print('寫入 %s：遺物 %d、戰甲 %d、武器 %d，%.1f MB' % (
+        OUT, len(_relic_names(data)), len(frames), len(weapons), OUT.stat().st_size / 1e6), file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()
