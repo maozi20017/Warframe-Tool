@@ -23,6 +23,24 @@ test('戰雄敵人名稱', () => {
   assert.equal(I.source('Thrax Legatus'), '戰雄司令長');
 });
 
+test('焚市（Tau Fornax）的地點、模式、賞金用官方譯名', () => {
+  assert.equal(I.source('Tau Fornax (Level  55 - 60 Tau Fornax Junkyard Bounty)'), '焚市 長老鏽苑賞金 55–60 級');
+  assert.equal(I.source('Tau Fornax (Level  85 - 90 Tau Fornax Casino Bounty)'), '焚市 末花貴賓室賞金 85–90 級');
+  assert.equal(I.source('Tau Fornax (Level  75 - 80 Tau Fornax Docks Bounty)'), '焚市 生成場 90-BF 賞金 75–80 級');
+  assert.equal(I.source('Fornax/Assassination (Assassination)'), '焚市/刺殺（刺殺）');
+  assert.equal(I.source('Fornax/Elder Rustgarden To Lastbloom Lounge (Racket)'), '焚市/長老鏽苑 → 末花貴賓室（追討）');
+  assert.equal(I.source('Fornax/Lastbloom Lounge To Manifold 90-Bf (Void Cascade) (Void Cascade), Rotation C'),
+    '焚市/末花貴賓室 → 生成場 90-BF（虛空連崩），輪次 C');
+  assert.equal(I.source('Fornax/Manifold 90-Bf To Lastbloom Lounge (Mayhem)'), '焚市/生成場 90-BF → 末花貴賓室（搗毀）');
+});
+
+test('新物品的繁中名稱：names.js 沒有時用 items-data.js 的官方譯名', () => {
+  const w = load(['names.js', 'research.js', 'i18n.js']);
+  w.WFItemsData = { tc: { Vondar: '萬達' } };
+  assert.equal(w.WFI18n.name('Vondar'), '萬達');
+  assert.equal(w.WFI18n.name('Brysko'), 'Brysko');
+});
+
 test('tier names', () => {
   assert.equal(I.tier('Requiem'), '鎮魂');
   assert.equal(I.tier('Omnia'), '全能');

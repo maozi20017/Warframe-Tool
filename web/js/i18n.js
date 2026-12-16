@@ -61,6 +61,7 @@
   const PLANET = Object.assign({
     'Veil Proxima': '面紗毗鄰星區',
     Sanctuary: '聖殿',
+    Fornax: '焚市', // 官方 ExportRegions 的 systemName
   }, W.planet);
 
   // 任務類型
@@ -82,6 +83,8 @@
     Pursuit: '追擊',
     Defection: '叛逃',
     Alchemy: '元素轉換',
+    Mayhem: '搗毀', // 焚市：官方 ExportRegions 的節點名
+    Racket: '追討',
     Assault: '強襲', // 赤毒要塞
     Ascension: '升天電梯',
     Caches: '儲藏箱',
@@ -113,6 +116,10 @@
     'Entrati Lab Bounty': '源拓氏實驗室賞金',
     'Ghoul Bounty': '食屍鬼賞金',
     'Zariman Bounty': '扎日曼賞金',
+    // 焚市三區（官方拍照場景名：Junkyard＝長老鏽苑、Casino＝末花貴賓室、Docks＝生成場 90-BF）
+    'Tau Fornax Junkyard Bounty': '長老鏽苑賞金',
+    'Tau Fornax Casino Bounty': '末花貴賓室賞金',
+    'Tau Fornax Docks Bounty': '生成場 90-BF 賞金',
     'WF1999 Bounty': '1999 賞金',
     'Plague Star': '瘟疫之星',
     'Isolation Vault': '隔離庫',
@@ -135,6 +142,10 @@
   const PLACE = {
     Höllvania: '霍爾瓦尼亞',
     'Zariman Ten Zero': '扎日曼 Ten Zero',
+    'Tau Fornax': '焚市',
+    'Elder Rustgarden': '長老鏽苑',
+    'Lastbloom Lounge': '末花貴賓室',
+    'Manifold 90-Bf': '生成場 90-BF',
     "Albrecht's Laboratories": '阿爾布雷希特實驗室',
     'Kuva Siphon': '赤毒虹吸',
     'Kuva Flood': '赤毒洪流',
@@ -429,7 +440,10 @@
   };
 
   /** 戰甲／武器／素材／Prime 部件全名 → 官方繁中名；沒有就回英文 */
-  const name = (en) => W.n[en] || EXTRA[en] || PART[en] || en;
+  // names.js 還沒收錄的新物品：用 items-data.js 裡的官方繁中名（載入遺物資料後才有）
+  const itemTc = (en) => (g.WFItemsData && g.WFItemsData.tc && g.WFItemsData.tc[en]) || '';
+  const name = (en) => W.n[en] || EXTRA[en] || PART[en] || itemTc(en) || en;
+  const FORNAX_MODE_NODES = new Set(['Assassination', 'Void Cascade', 'Mayhem', 'Survival', 'Spy', 'Racket']);
 
   /** 部件標籤（原版武器／戰甲的藍圖部件） */
   const part = (label) => PART[label] || W.n[label] || label;
@@ -440,7 +454,11 @@
     const e = /^Endless: Tier (\d+)$/.exec(s);
     if (e) return '無盡：第 ' + e[1] + ' 階';
     if (s === 'Endless: Repeated Rewards') return '無盡：重複獎勵'; // 渡域無盡打完所有階之後每輪的獎勵
-    return W.node[s] || PLACE[s] || s;
+    // 焚市的移動任務「A To B」；同名不同模式的會多一個「 (模式)」後綴（模式另外標示，拿掉）
+    const route = /^(.+) To (.+?)(?: \((.+)\))?$/.exec(s);
+    if (route && PLACE[route[1]] && PLACE[route[2]] && (!route[3] || MODE[route[3]])) return PLACE[route[1]] + ' → ' + PLACE[route[2]];
+    // 焚市有些節點直接以模式命名（Fornax/Assassination）
+    return W.node[s] || PLACE[s] || (FORNAX_MODE_NODES.has(s) && MODE[s]) || s;
   };
 
   /** 'Level 10 - 30 Cetus Bounty' → '夜靈平野賞金 10–30 級'；不是賞金回 null */
