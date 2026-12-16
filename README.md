@@ -54,7 +54,8 @@
 
 ## 資料
 
-- 遺物內容與掉落表：[drops.warframestat.us](https://github.com/WFCD/warframe-drop-data)（DE 官方掉落表的 JSON 版），快取 12 小時。
+- 遺物、取得方式（遺物內容、掉落表、戰甲／武器與部件）：資料檔 `web/js/items-data.js`，由 `python scripts/gen_items.py` 從官方 [掉落表](https://www.warframe.com/droptables) 與 PublicExport 產生（只需 Python 標準函式庫）。白金價、藍圖價、引入日期，以及舊物品的部件掉落（含官方掉落表沒有的來源，例如 Simaris 任務獎勵）補自 api.warframestat.us；新物品的部件掉落直接從官方掉落表找。GitHub Actions（`.github/workflows/update-data.yml`）每天台灣時間 04:00 重跑，資料有變才 commit 到 dev 與 main；資料不完整或數量驟減時不更新。急著更新可在 GitHub 的 Actions 頁手動執行，或本機跑腳本後 commit。網頁整理後的結果快取 12 小時。
+- 測試：`npm test`（JS 用 node:test、產生腳本用 Python unittest）。
 - 繁體中文名稱：戰甲、武器、素材、Prime 部件、星球、任務取自 Warframe 官方 PublicExport 繁中資料（`web/js/names.js`，自動產生，勿手改）；任務類型、賞金、集團、敵人等官方資料沒有的部分手動維護在 `web/js/i18n.js`。沒收錄的名稱顯示英文原文，搜尋可用中文或英文。
 - 稀有度不用官方 `rarity` 欄位（它把 25.33% 標成 Uncommon），改用 Intact 機率判斷。
 - 「可獲取」＝遺物出現在任務／賞金／鑰匙掉落表。Varzia 限定販售不計入「可獲取」，但遺物頁籤的 Prime Resurgence 按鈕會列出現在 Varzia 賣的遺物（名單手動維護在 `web/js/resurgence.js` 的 `ROUNDS`，官方資料只有遺物包數量）。

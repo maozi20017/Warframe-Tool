@@ -1,0 +1,54 @@
+# 每天從 Warframe 官方資料（PublicExport＋官方掉落表）重新產生遺物／取得方式的資料檔 web/js/items-data.js。
+# 有變化才 commit，dev 與 main 各 commit 一次同樣的檔案（兩邊內容一致），Netlify 會自動重新部署。
+# 只動資料檔；程式碼的更新照平常流程（功能分支 → dev → main）。
+# 產生腳本的安全檢查沒過（官方資料抓不完整、數量異常）時這個工作會失敗，不會推任何東西。
+name: 每日更新遺物資料
+
+on:
+  schedule:
+    - cron: '0 20 * * *'  # UTC 20:00＝台灣 04:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 產生資料
+        run: python scripts/gen_items.py
+
+      - name: 有變化就 commit 到 dev 與 main
+        run: |
+          if git diff --quiet -- web/js/items-data.js; then
+            echo "資料沒有變化"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          MSG="資料：官方物品與掉落表每日更新"
+          git add web/js/items-data.js
+          git commit -m "$MSG"
+          git push origin dev
+          git checkout -B main origin/main
+          git checkout dev -- web/js/items-data.js
+          if git diff --cached --quiet; then
+            echo "main 已經是同一份資料"
+          else
+            git commit -m "$MSG"
+            git push origin main
+          fi
