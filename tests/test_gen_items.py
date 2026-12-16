@@ -137,5 +137,47 @@ class ItemsTest(unittest.TestCase):
             self.assertNotIn(n, b)
 
 
+def data(relics=('Lith A1', 'Axi B2'), frames=('Excalibur', 'Ash'), weapons=('Braton', 'Lato')):
+    return {
+        'relics': [{'tier': n.split()[0], 'relicName': n.split()[1], 'state': 'Intact', 'rewards': []} for n in relics],
+        'frames': [{'name': n} for n in frames],
+        'weapons': [{'name': n} for n in weapons],
+    }
+
+
+class CheckTest(unittest.TestCase):
+    def test_ok(self):
+        import gen_items
+        gen_items.check(data(), data())
+        gen_items.check(data(), None)  # 第一次產生：沒有舊檔
+
+    def test_shrunk_too_much(self):
+        import gen_items
+        old = data(weapons=['Braton'] + ['W%d' % i for i in range(99)])
+        with self.assertRaises(SystemExit):
+            gen_items.check(data(weapons=['Braton'] + ['W%d' % i for i in range(90)]), old)
+
+    def test_missing_anchor(self):
+        import gen_items
+        for bad in (data(frames=['Ash']), data(weapons=['Lato']), data(relics=['Axi B2'])):
+            with self.assertRaises(SystemExit):
+                gen_items.check(bad, None)
+
+
+class RelicTablesTest(unittest.TestCase):
+    def test_only_relic_rewards_kept(self):
+        import gen_items
+        d = drops()
+        d['missionRewards'] = {'Mercury': {'Lares': {'gameMode': 'Defense', 'rewards': {
+            'A': [{'itemName': '100 Endo', 'chance': 50.0}], 'B': [{'itemName': 'Lith S1 Relic', 'chance': 5.0}]}}}}
+        d['cetusBountyRewards'] = [{'bountyLevel': 'L', 'rewards': {'A': [{'itemName': 'Redirection', 'chance': 20.0, 'stage': 'Stage 1'}]}}]
+        t = gen_items.relic_tables(d)
+        self.assertEqual([list(x) for x in t], [['missionRewards'], ['transientRewards'], ['keyRewards'],
+                                                ['cetusBountyRewards'], ['deimosRewards']])
+        self.assertEqual(t[0]['missionRewards']['Mercury']['Lares']['rewards'], {'B': [{'itemName': 'Lith S1 Relic', 'chance': 5.0}]})
+        self.assertEqual(t[3]['cetusBountyRewards'], [])
+        self.assertEqual(t[1]['transientRewards'], [])
+
+
 if __name__ == '__main__':
     unittest.main()
