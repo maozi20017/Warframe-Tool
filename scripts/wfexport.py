@@ -62,3 +62,22 @@ def export(kind, lang):
     raw = get(PE + 'Manifest/' + name).decode('utf-8')
     raw = re.sub(r'[\x00-\x1f]', ' ', raw)  # 官方 JSON 字串裡有未跳脫的換行
     return json.loads(raw)['Export' + kind]
+
+
+def region_nodes(regions):
+    """官方 ExportRegions → {節點代碼: '名稱 (星球)'}，格式同 WFCD 的 solNodes（官方名稱有全大寫、尾端空白）"""
+    out = {}
+    for x in regions:
+        name = ' '.join(w[:1].upper() + w[1:].lower() if w.isupper() else w for w in x['name'].split())
+        out[x['uniqueName']] = '%s (%s)' % (name, x['systemName'].strip())
+    return out
+
+
+if __name__ == '__main__':
+    # node scripts/gen_world.js 用：python scripts/wfexport.py region-nodes → 印出 JSON
+    import sys
+    if sys.argv[1:] == ['region-nodes']:
+        sys.stdout.reconfigure(encoding='utf-8')
+        print(json.dumps(region_nodes(export('Regions', 'en')), ensure_ascii=False))
+    else:
+        raise SystemExit('用法：python scripts/wfexport.py region-nodes')

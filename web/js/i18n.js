@@ -62,6 +62,7 @@
     'Veil Proxima': '面紗毗鄰星區',
     Sanctuary: '聖殿',
     Fornax: '焚市', // 官方 ExportRegions 的 systemName
+    Perita: '佩麗塔',
   }, W.planet);
 
   // 任務類型
@@ -85,6 +86,7 @@
     Alchemy: '元素轉換',
     Mayhem: '搗毀', // 焚市：官方 ExportRegions 的節點名
     Racket: '追討',
+    Convoy: '護送', // 佩麗塔的 MT_CONVOY_DEFENSE；官方資料查不到譯名，暫譯
     Assault: '強襲', // 赤毒要塞
     Ascension: '升天電梯',
     Caches: '儲藏箱',
@@ -146,6 +148,13 @@
     'Elder Rustgarden': '長老鏽苑',
     'Lastbloom Lounge': '末花貴賓室',
     'Manifold 90-Bf': '生成場 90-BF',
+    // 佩麗塔的節點（官方 ExportRegions TauNode151～156）
+    Olivine: '橄欖石',
+    Ooid: '鮞狀石',
+    Garnet: '石榴石',
+    Silica: '矽石',
+    Coral: '珊瑚',
+    Basalt: '玄武岩',
     "Albrecht's Laboratories": '阿爾布雷希特實驗室',
     'Kuva Siphon': '赤毒虹吸',
     'Kuva Flood': '赤毒洪流',

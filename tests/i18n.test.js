@@ -41,6 +41,14 @@ test('新物品的繁中名稱：names.js 沒有時用 items-data.js 的官方�
   assert.equal(w.WFI18n.name('Brysko'), 'Brysko');
 });
 
+test('焚市、佩麗塔的裂縫節點與任務類型', () => {
+  assert.equal(I.solNode('Survival (Fornax)'), '焚市/生存');
+  assert.equal(I.solNode('Racket (Fornax)'), '焚市/追討');
+  assert.equal(I.solNode('Coral (Perita)'), '佩麗塔/珊瑚');
+  assert.equal(I.solNode('Basalt (Perita)'), '佩麗塔/玄武岩');
+  assert.equal(I.modeName('Convoy'), '護送');
+});
+
 test('tier names', () => {
   assert.equal(I.tier('Requiem'), '鎮魂');
   assert.equal(I.tier('Omnia'), '全能');
