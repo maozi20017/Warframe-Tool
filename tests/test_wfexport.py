@@ -24,5 +24,21 @@ class LzmaAloneTest(unittest.TestCase):
         self.assertEqual(wfexport.lzma_alone(bytes(data) + b'\x00' * 8), text)
 
 
+class RegionNodesTest(unittest.TestCase):
+    def test_official_region_to_worldstate_name(self):
+        """官方 ExportRegions → 世界狀態對照表的「名稱 (星球)」格式（WFCD 還沒收錄的節點用）"""
+        import wfexport
+        regions = [
+            {'uniqueName': 'TauNode102', 'name': 'ASSASSINATION', 'systemName': 'Fornax'},
+            {'uniqueName': 'TauNode155', 'name': 'Coral ', 'systemName': 'Perita'},
+            {'uniqueName': 'TauNode104', 'name': 'VOID CASCADE', 'systemName': 'Fornax'},
+        ]
+        self.assertEqual(wfexport.region_nodes(regions), {
+            'TauNode102': 'Assassination (Fornax)',
+            'TauNode155': 'Coral (Perita)',
+            'TauNode104': 'Void Cascade (Fornax)',
+        })
+
+
 if __name__ == '__main__':
     unittest.main()
