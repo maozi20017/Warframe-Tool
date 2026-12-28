@@ -1,4 +1,5 @@
-# 每天從 Warframe 官方資料（PublicExport＋官方掉落表）重新產生遺物／取得方式的資料檔 web/js/items-data.js。
+# 每天從 Warframe 官方資料（PublicExport＋官方掉落表）重新產生遺物／取得方式的資料檔 web/js/items-data.js，
+# 以及紫卡頁籤的 web/js/riven-data.js。
 # dev 與 main 各自用「自己分支上的」產生腳本跑、各自判斷有沒有變化：
 #   - dev 若改了資料格式但還沒合併到 main，正式網站不會拿到新格式的檔案；
 #   - 某天推 main 失敗，隔天會再補上（不會因為 dev 沒變就跳過 main）。
@@ -42,15 +43,19 @@ jobs:
           fi
           python -m unittest discover -s tests -p "test_*.py"
           python scripts/gen_items.py
+          # 紫卡資料失敗（例如官方新增沒有中文名的詞條）只發警告，不擋遺物資料的更新
+          if [ -f scripts/gen_riven.py ]; then python scripts/gen_riven.py || echo "::warning::紫卡資料更新失敗，這次只更新遺物資料"; fi
 
       - name: 有變化就 commit
         run: |
-          if git diff --quiet -- web/js/items-data.js; then
+          FILES="web/js/items-data.js"
+          if [ -f web/js/riven-data.js ]; then FILES="$FILES web/js/riven-data.js"; fi
+          if git diff --quiet -- $FILES; then
             echo "資料沒有變化"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/js/items-data.js
-          git commit -m "資料：官方物品與掉落表每日更新"
+          git add $FILES
+          git commit -m "資料：官方物品、掉落表與紫卡資料每日更新"
           git push origin HEAD:${{ matrix.branch }}
