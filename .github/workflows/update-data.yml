@@ -43,7 +43,8 @@ jobs:
           fi
           python -m unittest discover -s tests -p "test_*.py"
           python scripts/gen_items.py
-          if [ -f scripts/gen_riven.py ]; then python scripts/gen_riven.py; fi
+          # 紫卡資料失敗（例如官方新增沒有中文名的詞條）只發警告，不擋遺物資料的更新
+          if [ -f scripts/gen_riven.py ]; then python scripts/gen_riven.py || echo "::warning::紫卡資料更新失敗，這次只更新遺物資料"; fi
 
       - name: 有變化就 commit
         run: |
